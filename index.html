@@ -286,7 +286,7 @@
     }
 
     async function createWordSignature(d){
-      const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,ImageRun,ExternalHyperlink,WidthType,BorderStyle,AlignmentType,VerticalAlign,TableLayoutType}=docx;
+      const {Document,Packer,Paragraph,TextRun,Table,TableRow,TableCell,ImageRun,ExternalHyperlink,WidthType,BorderStyle,AlignmentType,VerticalAlign,TableLayoutType,HeightRule,ShadingType}=docx;
       const accent=d.accent.replace('#','');
       const ink='00313C';
       const muted='53666A';
@@ -309,10 +309,69 @@
         new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:80},children:[new ImageRun({type:'png',data:mainLogo,transformation:{width:120,height:161}})]})
       ];
       if(socialChildren.length)leftChildren.push(new Paragraph({alignment:AlignmentType.CENTER,spacing:{after:0},children:socialChildren}));
+
+    /*
+     * Changes to word line
+     */   
+      const accentRule = new Table({
+        width: {
+          size: 720,
+          type: WidthType.DXA
+        },
+        columnWidths: [720],
+        layout: TableLayoutType.FIXED,
+        borders: noBorders,
+        rows: [
+          new TableRow({
+            height: {
+              value: 45,
+              rule: HeightRule.EXACT
+            },
+            children: [
+              new TableCell({
+                width: {
+                  size: 720,
+                  type: WidthType.DXA
+                },
+                shading: {
+                  type: ShadingType.CLEAR,
+                  fill: accent,
+                  color: accent
+                },
+                margins: {
+                  top: 0,
+                  right: 0,
+                  bottom: 0,
+                  left: 0
+                },
+                borders: noBorders,
+                children: [
+                  new Paragraph({
+                    spacing: {
+                      before: 0,
+                      after: 0,
+                      line: 1
+                    },
+                    children: []
+                  })
+                ]
+              })
+            ]
+          })
+        ]
+});
+
+   /*
+     * Changes to word line
+     */   
+      
       const details=[
         new Paragraph({spacing:{after:20},children:[new TextRun({text:(d.forename+' '+d.surname).trim().toUpperCase(),bold:true,color:ink,size:31})]}),
         new Paragraph({spacing:{after:40},children:[new TextRun({text:d.position,color:muted,size:20})]}),
-        new Paragraph({spacing:{after:50},children:[new TextRun({text:'━━━━',bold:true,color:accent,size:18})]}),
+        /*
+     * Changes to word line
+     */   
+        accentRule,
         contactLine('T','01642 233400','tel:+441642233400')
       ];
       if(d.hasMobile&&d.phone)details.push(contactLine('M',d.phone,'tel:'+d.phone.replace(/\s/g,'')));
