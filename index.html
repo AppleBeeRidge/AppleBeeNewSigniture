@@ -421,17 +421,13 @@
         button.disabled=false;button.textContent='Download Word';
       }
     });
-    $('download-jpg').addEventListener('click', async () => {
+
+$('download-jpg').addEventListener('click', async () => {
   const button = $('download-jpg');
   const previewDocument = $('preview').contentDocument;
+  const originalSignature = previewDocument.querySelector('body > table');
 
-  /*
-   * Capture the main 650px signature table rather than the body.
-   * Capturing at scale 2 keeps text and logos sharp.
-   */
-  const signature = previewDocument.querySelector('body > table');
-
-  if (!signature) {
+  if (!originalSignature) {
     $('notice').textContent = 'The signature could not be found.';
     $('notice').classList.add('show');
     return;
@@ -440,8 +436,73 @@
   button.disabled = true;
   button.textContent = 'Preparing JPG…';
 
+  let temporaryContainer;
+
   try {
-    const capturedCanvas = await html2canvas(signature, {
+    /*
+     * Clone the signature so the email HTML itself is not changed.
+     */
+    temporaryContainer = document.createElement('div');
+
+    temporaryContainer.style.position = 'fixed';
+    temporaryContainer.style.left = '-10000px';
+    temporaryContainer.style.top = '0';
+    temporaryContainer.style.width = '650px';
+    temporaryContainer.style.background = '#ffffff';
+    temporaryContainer.style.margin = '0';
+    temporaryContainer.style.padding = '0';
+
+    const signatureClone = originalSignature.cloneNode(true);
+
+    temporaryContainer.appendChild(signatureClone);
+    document.body.appendChild(temporaryContainer);
+
+    /*
+     * Replace online images with same-site assets for the JPG capture.
+     */
+    const clonedImages = Array.from(
+      signatureClone.querySelectorAll('img')
+    );
+
+    clonedImages.forEach(image => {
+      const originalSource = image.getAttribute('src');
+      const localSource = localAssetByRemote.get(originalSource);
+
+      if (localSource) {
+        image.src = new URL(localSource, window.location.href).href;
+        image.removeAttribute('srcset');
+        image.crossOrigin = null;
+      }
+    });
+
+    /*
+     * Wait until every local image has loaded.
+     */
+    await Promise.all(
+      clonedImages.map(image => {
+        if (image.complete && image.naturalWidth > 0) {
+          return Promise.resolve();
+        }
+
+        return new Promise((resolve, reject) => {
+          image.onload = resolve;
+
+          image.onerror = () => {
+            reject(
+              new Error(
+                'Could not load image: ' +
+                image.getAttribute('src')
+              )
+            );
+          };
+        });
+      })
+    );
+
+    /*
+     * Capture at double resolution for sharper text and logos.
+     */
+    const capturedCanvas = await html2canvas(signatureClone, {
       backgroundColor: '#ffffff',
       scale: 2,
       useCORS: true,
@@ -454,37 +515,44 @@
     });
 
     /*
-     * Create the final canvas at the exact required dimensions.
+     * Create the exact 650 × 555 output.
      */
     const finalCanvas = document.createElement('canvas');
+
     finalCanvas.width = 650;
     finalCanvas.height = 555;
 
     const context = finalCanvas.getContext('2d');
 
-    /*
-     * Add a solid white background.
-     */
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, 650, 555);
 
     /*
-     * Scale the captured signature proportionally so it fits inside
-     * 650 × 555 without stretching or cropping.
+     * Fit the signature proportionally without stretching it.
      */
     const fitScale = Math.min(
       650 / capturedCanvas.width,
       555 / capturedCanvas.height
     );
 
-    const outputWidth = Math.round(capturedCanvas.width * fitScale);
-    const outputHeight = Math.round(capturedCanvas.height * fitScale);
+    const outputWidth = Math.round(
+      capturedCanvas.width * fitScale
+    );
 
-    /*
-     * Centre the signature within the final image.
-     */
-    const outputX = Math.round((650 - outputWidth) / 2);
-    const outputY = Math.round((555 - outputHeight) / 2);
+    const outputHeight = Math.round(
+      capturedCanvas.height * fitScale
+    );
+
+    const outputX = Math.round(
+      (650 - outputWidth) / 2
+    );
+
+    const outputY = Math.round(
+      (555 - outputHeight) / 2
+    );
+
+    context.imageSmoothingEnabled = true;
+    context.imageSmoothingQuality = 'high';
 
     context.drawImage(
       capturedCanvas,
@@ -501,10 +569,15 @@
     finalCanvas.toBlob(
       blob => {
         if (!blob) {
-          throw new Error('The JPG could not be created.');
+          $('notice').textContent =
+            'The JPG could not be created.';
+
+          $('notice').classList.add('show');
+          return;
         }
 
         const d = data();
+
         const fileName = [
           slug(d.forename),
           slug(d.surname),
@@ -527,14 +600,24 @@
     console.error(error);
 
     $('notice').textContent =
-      'The JPG could not be created. Please check that all signature images are available.';
+      'The JPG could not be created because one or more signature images could not be loaded.';
 
     $('notice').classList.add('show');
   } finally {
+    if (
+      temporaryContainer &&
+      temporaryContainer.parentNode
+    ) {
+      temporaryContainer.parentNode.removeChild(
+        temporaryContainer
+      );
+    }
+
     button.disabled = false;
     button.textContent = 'Download JPG';
   }
 });
+    
   </script>
 </body>
 </html>
