@@ -372,23 +372,6 @@
      * Changes to word line
      */   
         accentRule,
-
-       new Paragraph({
-          spacing: {
-            before: 50,
-            after: 0,
-            line: 240
-          },
-          children: [
-            new TextRun({
-              text: 'T  ',
-              bold: true,
-              color: accent,
-              size: 18
-            }),
-
-
-        
         contactLine('T','01642 233400','tel:+441642233400')
       ];
       if(d.hasMobile&&d.phone)details.push(contactLine('M',d.phone,'tel:'+d.phone.replace(/\s/g,'')));
